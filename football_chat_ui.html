@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Football Scout Chat UI</title>
+  <style>
+    /* הגדרות בסיס - מאפסים שוליים וקובעים גופן ורקע */
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(180deg, #0d233b 0%, #0b1b2d 100%);
+      color: #eef5ff;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden; /* מניעת גלילה כפולה בדף הראשי */
+    }
+
+    /* המעטפת הראשית - מורחבת כעת כמעט על כל המסך */
+    .app-shell {
+      width: 96%;
+      max-width: 1600px;
+      height: 94vh;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 20px 80px rgba(0, 0, 0, 0.45);
+      background: rgba(4, 19, 52, 0.90);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 24px;
+      background: linear-gradient(90deg, rgba(5, 117, 193, 0.95), rgba(6, 44, 123, 0.95));
+      flex-shrink: 0;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 1.75rem;
+      letter-spacing: 0.04em;
+    }
+
+    .header p {
+      margin: 4px 0 0;
+      opacity: 0.85;
+    }
+
+    /* גריד גמיש - הצ'אט תופס את רוב המקום */
+    .grid {
+      display: grid;
+      grid-template-columns: 3fr 1fr;
+      gap: 20px;
+      padding: 24px;
+      flex: 1;
+      min-height: 0; /* קריטי כדי לאפשר גלילה פנימית תקינה */
+    }
+
+    .chat-panel,
+    .info-panel {
+      border-radius: 20px;
+      background: rgba(13, 42, 87, 0.80);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.03);
+    }
+
+    .chat-panel {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* אזור ההודעות - קיבל גמישות וגלילה עצמאית */
+    .messages {
+      flex: 1;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      overflow-y: auto;
+    }
+
+    .message {
+      max-width: 85%;
+      padding: 16px 20px;
+      border-radius: 20px;
+      line-height: 1.5;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    }
+
+    .message.owner {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #2563ea, #0ea5e9);
+      color: #fff;
+    }
+
+    .message.agent {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.08);
+      color: #eef5ff;
+      border: 1px solid rgba(255,255,255,0.12);
+      width: 100%; /* מאפשר לטבלה להתרחב */
+    }
+
+    .message.agent strong {
+      display: block;
+      margin-bottom: 8px;
+      color: #9fd3ff;
+    }
+
+    /* עטיפה רספונסיבית לטבלה כדי שלא תשבור את המסך בקריסה */
+    .table-responsive {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: 12px;
+      border-radius: 8px;
+    }
+
+    .message table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: auto;
+      min-width: 700px; /* הבטחה שהטבלה לא תתכווץ מדי */
+    }
+
+    .message th,
+    .message td {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 10px 12px;
+      text-align: left;
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    .message th {
+      background: rgba(255, 255, 255, 0.12);
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+    }
+
+    .message .report-summary {
+      margin: 12px 0 0;
+      line-height: 1.5;
+      color: #dbeafe;
+    }
+
+    .message .report-footer {
+      margin-top: 12px;
+      opacity: 0.85;
+      font-size: 0.95rem;
+    }
+
+    .market-high { background: rgba(34, 197, 94, 0.16); }
+    .market-medium { background: rgba(249, 115, 22, 0.14); }
+    .market-low { background: rgba(239, 68, 68, 0.12); }
+
+    .composer {
+      padding: 20px 24px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: rgba(7, 20, 43, 0.92);
+      flex-shrink: 0;
+    }
+
+    .composer input {
+      flex: 1;
+      border: none;
+      border-radius: 999px;
+      padding: 16px 20px;
+      font-size: 1rem;
+      outline: none;
+      background: rgba(255,255,255,.08);
+      color: #f8fafc;
+    }
+
+    .composer button {
+      border: none;
+      border-radius: 999px;
+      padding: 16px 24px;
+      background: #10b981;
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .2s ease, background .2s ease;
+    }
+
+    .composer button:hover {
+      transform: translateY(-1px);
+      background: #22c55e;
+    }
+
+    .info-panel {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      overflow-y: auto;
+    }
+
+    .info-panel h2 {
+      margin: 0 0 12px;
+      font-size: 1.35rem;
+    }
+
+    .info-panel p,
+    .info-panel li {
+      margin: 0;
+      color: #dbeafe;
+    }
+
+    .info-panel ul {
+      padding-left: 20px;
+      margin: 0;
+      display: grid;
+      gap: 10px;
+    }
+
+    .stadium-bg {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-image: radial-gradient(circle at top center, rgba(255,255,255,0.12), transparent 42%),
+        linear-gradient(180deg, rgba(26, 49, 83, 0.28), rgba(4, 17, 41, 0.96));
+      mask-image: linear-gradient(180deg, rgba(255,255,255,1) 0%, rgba(255,255,255,0.15) 40%, rgba(255,255,255,0.06) 70%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .stadium-lines {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-image: repeating-linear-gradient(180deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 36px);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+      color: #dbeafe;
+      font-weight: 700;
+      width: fit-content;
+    }
+
+    .badge::before {
+      content: '⚽';
+      display: inline-block;
+      font-size: 1.2rem;
+    }
+
+    /* התאמה למסכים קטנים */
+    @media (max-width: 1000px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .app-shell {
+        height: 100vh;
+        width: 100%;
+        margin: 0;
+        border-radius: 0;
+      }
+      .info-panel {
+        display: none; /* הסתרת פאנל המידע במסך קטן כדי לשמור מקום לצ'אט */
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="stadium-bg"></div>
+  <div class="stadium-lines"></div>
+  <div class="app-shell">
+    <div class="header">
+      <div>
+        <h1>Football Scout Chat</h1>
+        <p>The owner requests, the scout agent responds, and the data is presented clearly.</p>
+        <p class="credit">Developed by Alon Matin, Nir Hadari, Lidor Almayo</p>
+      </div>
+      <div class="badge">Owner Chat</div>
+    </div>
+
+    <div class="grid">
+      <section class="chat-panel">
+        <div class="messages" id="messageList">
+          <div class="message owner">
+            <strong>Owner</strong>
+            I'm looking for a winger with a fast and technical profile and a budget of $5M.
+          </div>
+          <div class="message agent">
+            <strong>Scout Agent</strong>
+            Great, I will search your player table and recommend the best options.
+          </div>
+        </div>
+
+        <div class="composer">
+          <input id="inputMessage" type="text" placeholder="Ask for a player position, play style, and max budget..." autocomplete="off" />
+          <button id="sendButton">Send</button>
+        </div>
+      </section>
+
+      <aside class="info-panel">
+        <h2>How this works</h2>
+        <p>Describe your needs in plain English, and the system will fetch recommendations from your local data.</p>
+        <ul>
+          <li>Specify the position you are looking for, the play style, and a maximum budget.</li>
+          <li>Example: "I need a fast and technical winger with a $50M budget."</li>
+          <li>The system will filter the players and display a matching table.</li>
+          <li>If you get 0 players, try adjusting the budget or player type.</li>
+        </ul>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const messageList = document.getElementById('messageList');
+    const input = document.getElementById('inputMessage');
+    const sendButton = document.getElementById('sendButton');
+
+    // הוספת הודעה לממשק
+    function appendMessage(text, role) {
+      const message = document.createElement('div');
+      message.className = `message ${role}`;
+      let content = '';
+      if (role === 'agent') {
+        content = `<strong>Scout Agent</strong> ${text}`;
+      } else {
+        content = text;
+      }
+      message.innerHTML = content;
+      messageList.appendChild(message);
+      messageList.scrollTop = messageList.scrollHeight;
+    }
+
+    sendButton.addEventListener('click', async () => {
+      const value = input.value.trim();
+      if (!value) return;
+      appendMessage(value, 'owner');
+      input.value = '';
+
+      const submitted = parseOwnerRequest(value);
+      const agentMessage = document.createElement('div');
+      agentMessage.className = 'message agent';
+      agentMessage.innerHTML = '<strong>Scout Agent</strong> Searching your player table for the best match... please wait.';
+      messageList.appendChild(agentMessage);
+
+      try {
+        const response = await fetch('/api/recommend', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(submitted),
+        });
+        const result = await response.json();
+        messageList.removeChild(agentMessage); 
+
+        if (result.status !== 'ok') {
+          appendMessage('Error: ' + result.message, 'agent');
+          return;
+        }
+
+        appendReport(result.report);
+      } catch (error) {
+        if (messageList.contains(agentMessage)) {
+            messageList.removeChild(agentMessage); 
+        }
+        appendMessage('Server error: ' + error.message, 'agent');
+      }
+    });
+
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        sendButton.click();
+      }
+    });
+
+    // פיענוח הבקשה של הבעלים באנגלית
+    function parseOwnerRequest(text) {
+      const normalized = text.toLowerCase();
+      const positionMatch = normalized.match(/(winger|straiker|striker|midfielder|defender|goalkeeper|goal keeper|gk|forward|attacker)/i);
+      const styleMatch = normalized.match(/(fast and technical|powerful and creative|balanced|defensive|attacking|playmaker|strong|tall|fast|quick|speedy|rapid|pacey|agile|explosive|technical|skillful|dribbler|flair|creative|visionary|maestro|magician|physical|aerial threat|target man|powerhouse|robust|box-to-box|workhorse|engine|stamina|energetic|relentless|solid|stopper|ball-winning|sweeper|anchor|tackler|destroyer|offensive|clinical|finisher|poacher|goalscorer|lethal|versatile|all-rounder|wonderkid|veteran)/i);
+      const playerName = extractPlayerName(text);
+      const minMatch = normalized.match(/(?:min|minimum|at least)\s*\$?\s*([0-9]+(?:\.[0-9]+)?)\s*(m|million|k|thousand)?/i);
+      const maxMatch = normalized.match(/(?:max|maximum|up to|no more than)\s*\$?\s*([0-9]+(?:\.[0-9]+)?)\s*(m|million|k|thousand)?/i);
+      const betweenMatch = normalized.match(/between\s*\$?\s*([0-9]+(?:\.[0-9]+)?)\s*(m|million|k|thousand)?\s*and\s*\$?\s*([0-9]+(?:\.[0-9]+)?)\s*(m|million|k|thousand)?/i);
+      const budgetMatch = normalized.match(/\$?\s*[0-9]+(?:\.[0-9]+)?\s*(?:m|million|k|thousand)?/i);
+
+      let position = playerName ? '' : positionMatch ? positionMatch[1].toLowerCase() : 'winger';
+      if (position === 'straiker') {
+        position = 'striker';
+      }
+
+      let style = 'fast and technical';
+      if (styleMatch) {
+        const styleValue = styleMatch[1].toLowerCase();
+        if (styleValue === 'strong' || styleValue === 'tall') {
+          style = 'powerful and creative';
+        } else {
+          style = styleValue;
+        }
+      }
+
+      let budget = '$500M';
+      if (betweenMatch) {
+        const low = normalizeBudgetToken(`${betweenMatch[1]}${betweenMatch[2] || ''}`);
+        const high = normalizeBudgetToken(`${betweenMatch[3]}${betweenMatch[4] || ''}`);
+        budget = `BETWEEN ${low} AND ${high}`;
+      } else if (minMatch || maxMatch) {
+        const minBudget = minMatch ? normalizeBudgetToken(`${minMatch[1]}${minMatch[2] || ''}`) : null;
+        const maxBudget = maxMatch ? normalizeBudgetToken(`${maxMatch[1]}${maxMatch[2] || ''}`) : null;
+        if (minBudget && maxBudget) {
+          budget = `BETWEEN ${minBudget} AND ${maxBudget}`;
+        } else if (minBudget) {
+          budget = `MIN ${minBudget}`;
+        } else if (maxBudget) {
+          budget = `MAX ${maxBudget}`;
+        }
+      } else if (budgetMatch) {
+        budget = normalizeBudgetToken(budgetMatch[0]);
+      }
+
+      const parsedRequest = {
+        position,
+        style,
+        budget,
+        player_table: 'kl.csv',
+      };
+      if (playerName) {
+        parsedRequest.player_name = playerName;
+      }
+      return parsedRequest;
+    }
+
+    // חילוץ שם השחקן מהטקסט
+    function extractPlayerName(text) {
+      const match = text.match(/(?:i want|find me|search for|looking for)\s+([a-z ]+?)(?:\s+with|\s+on|\s+under|\s+up to|\s+budget|\s+for|\s*$)/i);
+      if (!match) return null;
+      let candidate = match[1].trim();
+      candidate = candidate.replace(/\b(a|the|player|football|soccer|young|talented|expensive|cheap|fast|quick|speedy|rapid|pacey|agile|explosive|technical|skillful|dribbler|flair|creative|playmaker|visionary|maestro|magician|powerful|strong|tall|physical|aerial threat|target man|powerhouse|robust|box-to-box|workhorse|engine|stamina|energetic|relentless|defensive|solid|stopper|ball-winning|sweeper|anchor|tackler|destroyer|attacking|offensive|clinical|finisher|poacher|goalscorer|lethal|balanced|versatile|all-rounder|wonderkid|veteran|winger|striker|straiker|midfielder|defender|goalkeeper|goal\s*keeper|gk|forward|attacker|budget|million|k|thousand)\b/gi, '').trim();
+      if (!candidate) return null;
+      if (candidate.split(/\s+/).length > 3) return null;
+      return candidate;
+    }
+
+    // תיקון נרמול התקציב
+    function normalizeBudgetToken(value) {
+      let budget = value.replace(/\s+/g, '').toUpperCase();
+      if (!budget.startsWith('$')) {
+        budget = '$' + budget.replace(/\$/g, '');
+      }
+      if (/MILLION/i.test(budget)) {
+        budget = budget.replace(/MILLION/i, 'M');
+      }
+      if (/THOUSAND/i.test(budget)) {
+        budget = budget.replace(/THOUSAND/i, 'K');
+      }
+      if (budget.endsWith('K')) {
+        const numericValue = parseFloat(budget.replace(/[^0-9.]/g, '')) || 0;
+        budget = `$${(numericValue / 1000).toFixed(2)}M`;
+      } else if (!/[MK]$/.test(budget)) {
+        budget = budget + 'M';
+      }
+      return budget;
+    }
+
+    // קביעת צבע הרקע של השורה לפי שווי השוק
+    function marketValueClass(value) {
+      const numeric = parseFloat(String(value).replace(/[^0-9.]/g, '')) || 0;
+      if (numeric >= 6) return 'market-high';
+      if (numeric >= 4) return 'market-medium';
+      return 'market-low';
+    }
+
+    // הוספת דוח הטבלה לצ'אט - הוספתי עטיפת div לטבלה כדי למנוע חריגה מהמסך והוספתי את עמודת הגיל
+    function appendReport(report) {
+      const message = document.createElement('div');
+      message.className = 'message agent';
+      const title = document.createElement('strong');
+      title.textContent = 'Scout Agent';
+      message.appendChild(title);
+
+      const summaryHtml = `
+        <p class="report-summary"><strong>${report.report_title}</strong><br>${report.summary}</p>
+        <p class="report-summary"><strong>Budget:</strong> ${report.budget_limit}</p>
+      `;
+
+      const rows = report.players.map(player => {
+        const rowClass = marketValueClass(player.market_value);
+        return `
+          <tr class="${rowClass}">
+            <td>${player.name}</td>
+            <td>${player.age || 'N/A'}</td>
+            <td>${player.position}</td>
+            <td>${player.current_club}</td>
+            <td>${player.market_value || 'N/A'}</td>
+            <td>${player.salary_expectation || 'N/A'}</td>
+            <td>${player.transfer_fee_estimate || 'N/A'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const tableHtml = `
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Age</th>
+                <th>Position</th>
+                <th>Club</th>
+                <th>Market</th>
+                <th>Salary</th>
+                <th>Fee</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      const footerHtml = `<p class="report-footer">${report.players.length} players found. Tactical fit and risk notes are available per player.</p>`;
+
+      message.innerHTML += summaryHtml + tableHtml + footerHtml;
+      messageList.appendChild(message);
+      messageList.scrollTop = messageList.scrollHeight;
+    }
+  </script>
+</body>
+</html>
